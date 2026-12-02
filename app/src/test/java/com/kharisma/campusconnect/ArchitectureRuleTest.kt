@@ -79,7 +79,9 @@ class ArchitectureRuleTest {
             "com.apollographql",
             "com.kharisma.campusconnect.data",
             "com.kharisma.campusconnect.presentation",
-            "com.kharisma.campusconnect.di"
+            "com.kharisma.campusconnect.di",
+            "androidx.room",
+            "com.kharisma.campusconnect.data.local"
         )
 
         files.forEach { file ->

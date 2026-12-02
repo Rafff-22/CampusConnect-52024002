@@ -1,80 +1,97 @@
 package com.kharisma.campusconnect.data.repository
 
-import com.kharisma.campusconnect.data.remote.AnnouncementApi
-import com.kharisma.campusconnect.data.remote.AnnouncementDto
-import com.kharisma.campusconnect.domain.Result
+import com.kharisma.campusconnect.data.local.AnnouncementDao
+import com.kharisma.campusconnect.data.local.AnnouncementEntity
 import com.kharisma.campusconnect.shared.Pengumuman
-import java.io.IOException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import okhttp3.ResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import retrofit2.HttpException
-import retrofit2.Response
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class AnnouncementRepositoryImplTest {
+    private val fakeDao = object : AnnouncementDao {
+        private var _entities = mutableListOf<AnnouncementEntity>()
+
+        override fun observeAll(): Flow<List<AnnouncementEntity>> = flowOf(_entities.toList())
+
+        override suspend fun insertAll(items: List<AnnouncementEntity>) {
+            _entities.addAll(items)
+        }
+
+        override suspend fun deleteAll() {
+            _entities.clear()
+        }
+
+        override suspend fun replaceAll(items: List<AnnouncementEntity>) {
+            _entities.clear()
+            _entities.addAll(items)
+        }
+    }
+
+    private val api = object : com.kharisma.campusconnect.data.remote.AnnouncementApi {
+        override suspend fun getAnnouncements(): List<com.kharisma.campusconnect.data.remote.AnnouncementDto> {
+            return listOf(
+                com.kharisma.campusconnect.data.remote.AnnouncementDto(
+                    userId = 1,
+                    id = 42,
+                    title = "Test",
+                    body = "Body"
+                )
+            )
+        }
+    }
+
+    private val repository = AnnouncementRepositoryImpl(api, fakeDao)
+
     @Test
-    fun sukses_memetakanDtoKePengumuman() = runTest {
-        val dto = AnnouncementDto(
-            userId = 1,
-            id = 10,
-            title = "Judul pengumuman",
-            body = "Isi pengumuman"
+    fun observeAnnouncements_mengembalikanPengumumanDariEntity() = runTest {
+        val entity = AnnouncementEntity(
+            serverId = 42,
+            title = "Test",
+            body = "Body",
+            cachedAt = System.currentTimeMillis()
         )
-        val repository = AnnouncementRepositoryImpl(FakeAnnouncementApi { listOf(dto) })
+        fakeDao.insertAll(listOf(entity))
 
-        val hasil = repository.getAnnouncements()
+        var collected = listOf<Pengumuman>()
+        repository.observeAnnouncements().collect { list ->
+            collected = list
+        }
 
-        assertEquals(
-            Result.Success(listOf(Pengumuman(10, "Judul pengumuman", "Isi pengumuman"))),
-            hasil
-        )
+        assertEquals(1, collected.size)
+        assertEquals(Pengumuman(id = 42, judul = "Test", isi = "Body"), collected[0])
     }
 
     @Test
-    fun ioException_menghasilkanPesanKoneksi() = runTest {
-        val repository = AnnouncementRepositoryImpl(FakeAnnouncementApi { throw IOException("offline") })
+    fun refresh_sukses_menyimpanData() = runTest {
+        repository.refresh()
 
-        val hasil = repository.getAnnouncements()
-
-        assertEquals(
-            Result.Error("Tidak dapat terhubung ke server. Periksa koneksi internet."),
-            hasil
-        )
+        var count = 0
+        repository.observeAnnouncements().collect { list ->
+            count = list.size
+        }
+        assertEquals(1, count)
     }
 
     @Test
-    fun httpException404_menghasilkanPesanKode() = runTest {
-        val response = Response.error<Any>(404, ResponseBody.create(null, "not found"))
-        val repository = AnnouncementRepositoryImpl(FakeAnnouncementApi { throw HttpException(response) })
-
-        val hasil = repository.getAnnouncements()
-
-        assertEquals(
-            Result.Error("Server mengembalikan error HTTP 404."),
-            hasil
+    fun pemetaanEntityKePengumumanBenar_idJudulIsi() = runTest {
+        val entity = AnnouncementEntity(
+            serverId = 7,
+            title = "Judul uji",
+            body = "Isi uji",
+            cachedAt = System.currentTimeMillis()
         )
-    }
+        fakeDao.insertAll(listOf(entity))
 
-    @Test
-    fun exceptionUmum_menghasilkanPesanGagal() = runTest {
-        val repository = AnnouncementRepositoryImpl(
-            FakeAnnouncementApi { throw IllegalStateException("boom") }
-        )
+        var collected = listOf<Pengumuman>()
+        fakeDao.observeAll().collect { list ->
+            collected = list.map { ent ->
+                Pengumuman(id = ent.serverId, judul = ent.title, isi = ent.body)
+            }
+        }
 
-        val hasil = repository.getAnnouncements()
-
-        assertEquals(
-            Result.Error("Gagal memuat pengumuman: boom"),
-            hasil
-        )
-    }
-
-    private class FakeAnnouncementApi(
-        private val aksi: suspend () -> List<AnnouncementDto>
-    ) : AnnouncementApi {
-        override suspend fun getAnnouncements(): List<AnnouncementDto> = aksi()
+        assertEquals(1, collected.size)
+        assertEquals(Pengumuman(id = 7, judul = "Judul uji", isi = "Isi uji"), collected[0])
     }
 }

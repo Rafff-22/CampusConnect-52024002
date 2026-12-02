@@ -1,37 +1,28 @@
 package com.kharisma.campusconnect.domain
 
 import com.kharisma.campusconnect.shared.Pengumuman
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class GetAnnouncementsUseCaseTest {
-    private val expected = Result.Success(
-        listOf(
-            Pengumuman(1, "Pengumuman pertama", "Isi pertama"),
-            Pengumuman(2, "Pengumuman kedua", "Isi kedua")
-        )
+class ObserveAnnouncementsUseCaseTest {
+    private val expected = listOf(
+        Pengumuman(1, "Pengumuman pertama", "Isi pertama"),
+        Pengumuman(2, "Pengumuman kedua", "Isi kedua")
     )
-    private val repository = FakeAnnouncementRepository(expected)
-    private val useCase = GetAnnouncementsUseCase(repository)
+    private val fakeRepo = object : AnnouncementRepository {
+        override fun observeAnnouncements(): Flow<List<Pengumuman>> = flowOf(expected)
+        override suspend fun refresh(): Result<Unit> = Result.Success(Unit)
+    }
+    private val useCase = ObserveAnnouncementsUseCase(fakeRepo)
 
     @Test
     fun invoke_mengembalikanHasilDariRepository() = runTest {
-        assertEquals(expected, useCase())
-        assertEquals(1, repository.jumlahPemanggilan)
-    }
-
-    private class FakeAnnouncementRepository(
-        private val hasil: Result<List<Pengumuman>>
-    ) : AnnouncementRepository {
-        var jumlahPemanggilan: Int = 0
-            private set
-
-        override suspend fun getAnnouncements(): Result<List<Pengumuman>> {
-            jumlahPemanggilan++
-            return hasil
-        }
+        val resultFlow = useCase()
+        var collected: List<Pengumuman> = listOf()
+        resultFlow.collect { collected = it }
+        assertEquals(expected, collected)
     }
 }

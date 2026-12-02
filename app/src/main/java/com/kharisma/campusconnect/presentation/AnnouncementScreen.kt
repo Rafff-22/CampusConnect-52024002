@@ -18,48 +18,95 @@ fun AnnouncementScreen(
     modifier: Modifier = Modifier,
     viewModel: AnnouncementViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val daftar by viewModel.announcements.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val refreshError by viewModel.refreshError.collectAsState()
 
-    when (val state = uiState) {
-        AnnouncementUiState.Loading -> Column(
-            modifier = modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            CircularProgressIndicator()
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Memuat data...")
-        }
+    Column(modifier = modifier.fillMaxSize().padding(8.dp)) {
+        when {
+            daftar.isEmpty() && isRefreshing -> Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Memuat data...")
+            }
 
-        is AnnouncementUiState.Success -> LazyColumn(modifier = modifier.fillMaxSize()) {
-            items(state.daftar, key = { it.id }) { pengumuman ->
-                Card(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            pengumuman.judul,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(pengumuman.isi)
-                    }
+            daftar.isEmpty() && refreshError != null -> Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(refreshError.orEmpty())
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = { viewModel.refreshAnnouncements() }) {
+                    Text("Coba Lagi")
                 }
             }
-        }
 
-        is AnnouncementUiState.Error -> Column(
-            modifier = modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(state.pesan)
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = { viewModel.muatUlang() }) {
-                Text("Coba Lagi")
+            daftar.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("Belum ada pengumuman tersimpan.")
+            }
+
+            else -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(onClick = { viewModel.refreshAnnouncements() }) {
+                        Text("Refresh")
+                    }
+                    if (isRefreshing) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                }
+
+                if (refreshError != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    ) {
+                        Text(
+                            "Gagal memperbarui pengumuman. Data tersimpan tetap ditampilkan.",
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(daftar, key = { it.id }) { pengumuman ->
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 0.dp)
+                                .fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    pengumuman.judul,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(pengumuman.isi)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.kharisma.campusconnect.di
 
+import com.kharisma.campusconnect.data.local.AnnouncementDao
 import com.kharisma.campusconnect.data.remote.AnnouncementApi
 import com.kharisma.campusconnect.data.repository.AnnouncementRepositoryImpl
 import com.kharisma.campusconnect.domain.AnnouncementRepository
@@ -44,6 +45,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideAnnouncementRepository(api: AnnouncementApi): AnnouncementRepository =
-        AnnouncementRepositoryImpl(api)
+    fun provideAnnouncementRepository(
+        api: AnnouncementApi,
+        dao: AnnouncementDao
+    ): AnnouncementRepository = AnnouncementRepositoryImpl(api, dao)
 }

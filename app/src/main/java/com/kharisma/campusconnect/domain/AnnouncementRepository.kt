@@ -1,7 +1,9 @@
 package com.kharisma.campusconnect.domain
 
 import com.kharisma.campusconnect.shared.Pengumuman
+import kotlinx.coroutines.flow.Flow
 
 interface AnnouncementRepository {
-    suspend fun getAnnouncements(): Result<List<Pengumuman>>
+    fun observeAnnouncements(): Flow<List<Pengumuman>>
+    suspend fun refresh(): Result<Unit>
 }
