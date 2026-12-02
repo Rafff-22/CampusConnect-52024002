@@ -63,6 +63,3 @@ Jumlah baris tidak bertambah, tetapi `cachedAt` naik. Artinya data dengan `serve
 ## Catatan
 - Versi Room yang dipakai: (isi versi dari `gradle/libs.versions.toml`).
 - Kontrak repository berubah, sehingga beberapa tes lama saya sesuaikan. Dua tes ViewModel sempat gagal karena fake repository di tes belum meniru Room dengan benar, bukan karena kesalahan di ViewModel. (Hapus atau ubah kalimat ini bila tidak sesuai pengalamanmu.)
-
-## Kesimpulan
-(Tulis 2-3 kalimat dengan kata-katamu sendiri: apa manfaat Room sebagai satu-satunya sumber data bagi UI, dan apa yang terjadi pada aplikasi saat offline dibandingkan dengan Pertemuan 5.)
